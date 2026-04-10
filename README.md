@@ -102,7 +102,7 @@ ParsedAddress (structured JSON output)
 ## Project Structure
 
 ```
-sea_logistics/
+NinjaVan_SEA_Logistics/
 │
 ├── sea_address_agent.py        # Core NLP pipeline (zero external dependencies)
 │   ├── LanguageDetector        # Heuristic country + language detection
@@ -146,7 +146,7 @@ sea_logistics/
 ### 1. Install dependencies
 
 ```bash
-cd sea_logistics/rag_backend
+cd Ninia_SEA_Logistics/rag_backend
 pip install -r requirements.txt
 ```
 
