@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SEA Logistics RAG — Address Intelligence Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & tokens ─────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0c0f;
+  --bg1:#0f1217;
+  --bg2:#141820;
+  --bg3:#1a2030;
+  --border:#1e2535;
+  --border2:#2a3550;
+  --text:#e8edf5;
+  --text2:#7a8aaa;
+  --text3:#4a5670;
+  --accent:#00d4a8;
+  --accent2:#0066ff;
+  --warn:#ffb830;
+  --danger:#ff4455;
+  --success:#00d4a8;
+  --mono:'Space Mono',monospace;
+  --sans:'Syne',sans-serif;
+}
+html{font-size:14px;background:var(--bg);color:var(--text)}
+body{font-family:var(--sans);min-height:100vh;overflow-x:hidden}
+
+/* ── Grid shell ──────────────────────────────────────────────── */
+.shell{display:grid;grid-template-columns:220px 1fr;grid-template-rows:56px 1fr;height:100vh}
+.topbar{grid-column:1/-1;background:var(--bg1);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:16px;z-index:10}
+.sidebar{background:var(--bg1);border-right:1px solid var(--border);padding:16px 0;overflow-y:auto}
+.main{background:var(--bg);overflow-y:auto;padding:24px}
+
+/* ── Topbar ───────────────────────────────────────────────────── */
+.logo-mark{width:32px;height:32px;background:var(--accent);display:grid;place-items:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.logo-mark svg{width:16px;height:16px}
+.brand{font-size:15px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
+.brand span{color:var(--accent)}
+.status-pill{margin-left:auto;display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--text2)}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+.topbar-stats{display:flex;gap:24px;margin-left:32px}
+.ts{display:flex;flex-direction:column}
+.ts-v{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--text)}
+.ts-l{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em}
+
+/* ── Sidebar nav ─────────────────────────────────────────────── */
+.nav-section{padding:8px 16px 4px;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;font-family:var(--mono)}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 16px;cursor:pointer;font-size:13px;font-weight:500;color:var(--text2);transition:all .15s;border-left:2px solid transparent;user-select:none}
+.nav-item:hover{color:var(--text);background:var(--bg2);border-left-color:var(--border2)}
+.nav-item.active{color:var(--accent);background:rgba(0,212,168,.06);border-left-color:var(--accent)}
+.nav-icon{width:16px;height:16px;opacity:.7}
+.nav-item.active .nav-icon{opacity:1}
+.nav-badge{margin-left:auto;font-family:var(--mono);font-size:10px;background:var(--bg3);color:var(--text2);padding:1px 6px;border-radius:10px}
+
+/* ── Panels ───────────────────────────────────────────────────── */
+.panel{display:none}
+.panel.active{display:block}
+.panel-header{margin-bottom:20px}
+.panel-title{font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
+.panel-sub{font-size:12px;color:var(--text2);margin-top:3px;font-family:var(--mono)}
+
+/* ── Cards ────────────────────────────────────────────────────── */
+.card{background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:16px}
+.card-label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);margin-bottom:8px;font-family:var(--mono)}
+
+/* ── Textarea / input ─────────────────────────────────────────── */
+textarea,input[type=text],select{
+  background:var(--bg2);border:1px solid var(--border2);border-radius:4px;
+  color:var(--text);font-family:var(--mono);font-size:13px;
+  padding:10px 12px;width:100%;transition:border .15s;outline:none
+}
+textarea{resize:vertical;min-height:80px;line-height:1.6}
+textarea:focus,input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 1px rgba(0,212,168,.2)}
+select option{background:var(--bg2)}
+
+/* ── Buttons ──────────────────────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:4px;font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;border:1px solid transparent}
+.btn-primary{background:var(--accent);color:#000;border-color:var(--accent)}
+.btn-primary:hover{background:#00f0c0;border-color:#00f0c0}
+.btn-primary:disabled{opacity:.4;cursor:wait}
+.btn-ghost{background:transparent;color:var(--text2);border-color:var(--border2)}
+.btn-ghost:hover{color:var(--text);border-color:var(--text2)}
+.btn-sm{padding:5px 12px;font-size:12px}
+
+/* ── Score ring ───────────────────────────────────────────────── */
+.score-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.score-card{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:12px;text-align:center}
+.score-val{font-family:var(--mono);font-size:24px;font-weight:700}
+.score-lbl{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.s-high{color:var(--accent)}
+.s-mid{color:var(--warn)}
+.s-low{color:var(--danger)}
+
+/* ── Component pills ──────────────────────────────────────────── */
+.comp-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.comp-row{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:10px 12px}
+.comp-type{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;font-family:var(--mono)}
+.comp-val{font-size:13px;font-weight:600;color:var(--text);margin-top:3px;font-family:var(--mono)}
+.comp-val.empty{color:var(--text3);font-style:italic;font-weight:400}
+.conf-track{height:2px;background:var(--border);border-radius:1px;margin-top:6px}
+.conf-fill{height:2px;border-radius:1px;transition:width .5s ease}
+.cf-high{background:var(--accent)}
+.cf-mid{background:var(--warn)}
+.cf-low{background:var(--danger)}
+
+/* ── Standardized output ──────────────────────────────────────── */
+.std-box{background:rgba(0,212,168,.05);border:1px solid rgba(0,212,168,.25);border-radius:4px;padding:14px}
+.std-label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin-bottom:8px;font-family:var(--mono)}
+.std-address{font-family:var(--mono);font-size:13px;color:var(--text);line-height:1.8}
+.routing-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:3px;font-family:var(--mono);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.rb-accept{background:rgba(0,212,168,.12);color:var(--accent);border:1px solid rgba(0,212,168,.3)}
+.rb-review{background:rgba(255,184,48,.1);color:var(--warn);border:1px solid rgba(255,184,48,.25)}
+.rb-reject{background:rgba(255,68,85,.1);color:var(--danger);border:1px solid rgba(255,68,85,.25)}
+
+/* ── Issues / corrections ─────────────────────────────────────── */
+.issue-item{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--warn);padding:5px 0;border-bottom:1px solid var(--border);font-family:var(--mono)}
+.issue-item:last-child{border:none}
+.corr-item{display:flex;gap:8px;align-items:center;font-size:12px;padding:4px 0}
+.corr-from{color:var(--text3);text-decoration:line-through;font-family:var(--mono)}
+.corr-arrow{color:var(--accent)}
+.corr-to{color:var(--text);font-family:var(--mono);font-weight:700}
+.corr-type{font-size:10px;color:var(--text3);border:1px solid var(--border);padding:1px 6px;border-radius:10px}
+
+/* ── RAG docs ─────────────────────────────────────────────────── */
+.doc-card{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:10px;transition:border .2s}
+.doc-card:hover{border-color:var(--border2)}
+.doc-meta{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.doc-tag{font-size:10px;padding:2px 8px;border-radius:10px;font-family:var(--mono);background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
+.doc-tag.country{background:rgba(0,102,255,.1);color:#6699ff;border-color:rgba(0,102,255,.25)}
+.doc-rel{font-size:10px;color:var(--text3);font-family:var(--mono);margin-left:auto}
+.doc-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:6px}
+.doc-content{font-size:12px;color:var(--text2);line-height:1.7}
+
+/* ── RAG answer ───────────────────────────────────────────────── */
+.answer-box{background:var(--bg2);border:1px solid var(--border2);border-radius:4px;padding:16px;margin-bottom:16px}
+.answer-text{font-size:13px;color:var(--text);line-height:1.8}
+.answer-conf{display:flex;align-items:center;gap:8px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--text2)}
+.conf-pct{color:var(--accent)}
+
+/* ── Stats page ───────────────────────────────────────────────── */
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.stat-card{background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:16px}
+.stat-val{font-family:var(--mono);font-size:28px;font-weight:700;color:var(--text)}
+.stat-lbl{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
+
+/* ── Audit log ────────────────────────────────────────────────── */
+.audit-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px}
+.audit-table th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border2);color:var(--text3);text-transform:uppercase;letter-spacing:.06em}
+.audit-table td{padding:8px 10px;border-bottom:1px solid var(--border);color:var(--text2);vertical-align:top}
+.audit-table tr:hover td{background:var(--bg2);color:var(--text)}
+.at-id{color:var(--accent)}
+.at-type-addr{color:#6699ff}
+.at-type-rag{color:var(--warn)}
+
+/* ── Batch ────────────────────────────────────────────────────── */
+.batch-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.bs-card{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:12px;text-align:center}
+.bs-v{font-family:var(--mono);font-size:20px;font-weight:700}
+.bs-l{font-size:10px;color:var(--text3);text-transform:uppercase;margin-top:2px}
+.batch-row{display:grid;grid-template-columns:2fr 2fr 60px 80px 90px;gap:10px;padding:8px 10px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;align-items:center}
+.batch-row:hover{background:var(--bg2)}
+.batch-hdr{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em}
+
+/* ── Knowledge panel ──────────────────────────────────────────── */
+.kb-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.kb-filter{padding:5px 12px;border-radius:3px;font-size:11px;cursor:pointer;border:1px solid var(--border2);color:var(--text2);background:transparent;font-family:var(--mono);transition:all .15s}
+.kb-filter:hover,.kb-filter.active{background:var(--accent);color:#000;border-color:var(--accent)}
+
+/* ── Pills ────────────────────────────────────────────────────── */
+.example-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.exp-pill{font-family:var(--mono);font-size:10px;padding:3px 10px;border:1px solid var(--border2);border-radius:2px;cursor:pointer;color:var(--text3);background:transparent;transition:all .15s}
+.exp-pill:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── Thinking ─────────────────────────────────────────────────── */
+.thinking{display:flex;gap:5px;align-items:center;padding:20px;justify-content:center;color:var(--text2);font-family:var(--mono);font-size:12px}
+.th-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:th 1.2s ease-in-out infinite}
+.th-dot:nth-child(2){animation-delay:.15s}
+.th-dot:nth-child(3){animation-delay:.3s}
+@keyframes th{0%,100%{opacity:.2;transform:scale(.7)}50%{opacity:1;transform:scale(1)}}
+
+/* ── Empty ────────────────────────────────────────────────────── */
+.empty{text-align:center;padding:40px;color:var(--text3);font-family:var(--mono);font-size:12px}
+
+/* ── Section sep ──────────────────────────────────────────────── */
+.sep{height:1px;background:var(--border);margin:16px 0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.mt8{margin-top:8px}
+.mt12{margin-top:12px}
+.mt16{margin-top:16px}
+.flex{display:flex;align-items:center}
+.gap8{gap:8px}
+.gap12{gap:12px}
+.ml-auto{margin-left:auto}
+.f12{font-size:12px}
+.f10{font-size:10px}
+.mono{font-family:var(--mono)}
+.c2{color:var(--text2)}
+.c3{color:var(--text3)}
+.ca{color:var(--accent)}
+.fw7{font-weight:700}
+
+/* ── Scrollbar ────────────────────────────────────────────────── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ── Topbar ────────────────────────────────────────────────── -->
+<header class="topbar">
+  <div class="logo-mark">
+    <svg viewBox="0 0 16 16" fill="none"><path d="M8 2L13 5V11L8 14L3 11V5L8 2Z" fill="#000"/></svg>
+  </div>
+  <div>
+    <div class="brand">SEA<span>RAG</span></div>
+  </div>
+  <div class="topbar-stats" id="top-stats">
+    <div class="ts"><span class="ts-v" id="ts-proc">—</span><span class="ts-l">Processed</span></div>
+    <div class="ts"><span class="ts-v" id="ts-accept" style="color:var(--accent)">—</span><span class="ts-l">Auto-accept</span></div>
+    <div class="ts"><span class="ts-v" id="ts-review" style="color:var(--warn)">—</span><span class="ts-l">Review</span></div>
+    <div class="ts"><span class="ts-v" id="ts-reject" style="color:var(--danger)">—</span><span class="ts-l">Reject</span></div>
+  </div>
+  <div class="status-pill">
+    <div class="status-dot"></div>
+    <span>API LIVE</span>
+  </div>
+</header>
+
+<!-- ── Sidebar ────────────────────────────────────────────────── -->
+<nav class="sidebar">
+  <div class="nav-section">Pipeline</div>
+  <div class="nav-item active" onclick="showPanel('parse')">
+    <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M5 6h6M5 9h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    Address Parser
+  </div>
+  <div class="nav-item" onclick="showPanel('batch')">
+    <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    Batch Processor
+  </div>
+  <div class="nav-section" style="margin-top:8px">RAG</div>
+  <div class="nav-item" onclick="showPanel('query')">
+    <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    RAG Query
+  </div>
+  <div class="nav-item" onclick="showPanel('knowledge')">
+    <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M3 2h7l3 3v9H3V2z" stroke="currentColor" stroke-width="1.5"/><path d="M10 2v3h3" stroke="currentColor" stroke-width="1.5"/></svg>
+    Knowledge Base
+    <span class="nav-badge" id="kb-count">12</span>
+  </div>
+  <div class="nav-section" style="margin-top:8px">System</div>
+  <div class="nav-item" onclick="showPanel('stats')">
+    <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M2 12L6 7l3 3 5-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Analytics
+  </div>
+  <div class="nav-item" onclick="showPanel('audit')">
+    <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="12" height="12" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M5 5h6M5 8h6M5 11h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    Audit Log
+  </div>
+  <div class="nav-item" onclick="showPanel('arch')">
+    <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="3" r="1.5" stroke="currentColor" stroke-width="1.5"/><circle cx="3" cy="13" r="1.5" stroke="currentColor" stroke-width="1.5"/><circle cx="13" cy="13" r="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l-4 3.5M8 8l4 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    Architecture
+  </div>
+</nav>
+
+<!-- ── Main ───────────────────────────────────────────────────── -->
+<main class="main">
+
+  <!-- ══ PARSE ══════════════════════════════════════════════════ -->
+  <div id="panel-parse" class="panel active">
+    <div class="panel-header">
+      <div class="panel-title">Address Intelligence Parser</div>
+      <div class="panel-sub">NLP pipeline — detect · normalize · extract · score · standardize</div>
+    </div>
+
+    <div class="row2">
+      <div>
+        <div class="card">
+          <div class="card-label">Raw address input</div>
+          <textarea id="addr-input" placeholder="Paste a messy, informal, or multilingual address..."></textarea>
+          <div class="example-row">
+            <span class="c3 mono" style="font-size:10px;align-self:center">examples →</span>
+            <div class="exp-pill" onclick="loadEx(0)">🇵🇭 Tagalog</div>
+            <div class="exp-pill" onclick="loadEx(1)">🇮🇩 Bahasa</div>
+            <div class="exp-pill" onclick="loadEx(2)">🇻🇳 Vietnamese</div>
+            <div class="exp-pill" onclick="loadEx(3)">🇲🇾 Malay</div>
+            <div class="exp-pill" onclick="loadEx(4)">🇹🇭 Thai</div>
+            <div class="exp-pill" onclick="loadEx(5)">Garbled</div>
+          </div>
+          <div class="mt12 flex gap8">
+            <div style="flex:1">
+              <div class="card-label">Country hint</div>
+              <select id="country-sel">
+                <option value="auto">Auto-detect</option>
+                <option value="PH">🇵🇭 Philippines</option>
+                <option value="ID">🇮🇩 Indonesia</option>
+                <option value="VN">🇻🇳 Vietnam</option>
+                <option value="MY">🇲🇾 Malaysia</option>
+                <option value="TH">🇹🇭 Thailand</option>
+                <option value="SG">🇸🇬 Singapore</option>
+              </select>
+            </div>
+            <div style="align-self:flex-end">
+              <button class="btn btn-primary" id="parse-btn" onclick="parseAddr()">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8l4 4 6-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Parse Address
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RAG context panel -->
+        <div class="card mt12" id="rag-ctx-card" style="display:none">
+          <div class="card-label">RAG Context Retrieved</div>
+          <div id="rag-ctx-content"></div>
+        </div>
+      </div>
+
+      <div id="parse-result">
+        <div class="empty">↙ Paste an address and click Parse</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ BATCH ══════════════════════════════════════════════════ -->
+  <div id="panel-batch" class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Batch Processor</div>
+      <div class="panel-sub">Process up to 100 addresses — one per line</div>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-label">Addresses (one per line)</div>
+      <textarea id="batch-input" style="min-height:140px;font-size:12px" placeholder="blk 12 lot 8 mabuhay st paranaque 1700
+jl raya bogor no 47 kelurahan ciracas jakarta 13740
+123 duong nguyen hue quan 1 ho chi minh 700000
+no 7 jln tun razak kuala lumpur 50470
+near the market"></textarea>
+      <div class="mt12 flex gap8">
+        <button class="btn btn-primary" id="batch-btn" onclick="batchProcess()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          Process All
+        </button>
+        <button class="btn btn-ghost btn-sm" onclick="loadBatchDemo()">Load demo</button>
+      </div>
+    </div>
+    <div id="batch-result"></div>
+  </div>
+
+  <!-- ══ QUERY ══════════════════════════════════════════════════ -->
+  <div id="panel-query" class="panel">
+    <div class="panel-header">
+      <div class="panel-title">RAG Query Engine</div>
+      <div class="panel-sub">Natural language queries over the SEA logistics knowledge base</div>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-label">Query</div>
+      <input type="text" id="query-input" placeholder="e.g. What is the Philippines address format?"
+             onkeydown="if(event.key==='Enter')ragQuery()">
+      <div class="example-row">
+        <div class="exp-pill" onclick="loadQ(0)">PH format</div>
+        <div class="exp-pill" onclick="loadQ(1)">Quality scores</div>
+        <div class="exp-pill" onclick="loadQ(2)">Postal codes</div>
+        <div class="exp-pill" onclick="loadQ(3)">Delivery failures</div>
+        <div class="exp-pill" onclick="loadQ(4)">RT/RW Indonesia</div>
+        <div class="exp-pill" onclick="loadQ(5)">Vietnam diacritics</div>
+      </div>
+      <div class="mt12 flex gap8">
+        <select id="q-country" style="width:180px">
+          <option value="">All countries</option>
+          <option value="PH">Philippines</option>
+          <option value="ID">Indonesia</option>
+          <option value="VN">Vietnam</option>
+          <option value="MY">Malaysia</option>
+          <option value="TH">Thailand</option>
+          <option value="SG">Singapore</option>
+        </select>
+        <button class="btn btn-primary" id="query-btn" onclick="ragQuery()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Search Knowledge Base
+        </button>
+      </div>
+    </div>
+    <div id="query-result"></div>
+  </div>
+
+  <!-- ══ KNOWLEDGE ══════════════════════════════════════════════ -->
+  <div id="panel-knowledge" class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Knowledge Base</div>
+      <div class="panel-sub">SEA logistics documents powering the RAG retrieval engine</div>
+    </div>
+    <div class="kb-filters">
+      <div class="kb-filter active" onclick="filterKB('all',this)">All</div>
+      <div class="kb-filter" onclick="filterKB('address_format',this)">Address Format</div>
+      <div class="kb-filter" onclick="filterKB('delivery_failure',this)">Delivery Failure</div>
+      <div class="kb-filter" onclick="filterKB('quality_scoring',this)">Quality Scoring</div>
+      <div class="kb-filter" onclick="filterKB('postal_reference',this)">Postal Reference</div>
+      <div class="kb-filter" onclick="filterKB('standardization',this)">Standardization</div>
+    </div>
+    <div id="kb-list"></div>
+  </div>
+
+  <!-- ══ STATS ══════════════════════════════════════════════════ -->
+  <div id="panel-stats" class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Analytics Dashboard</div>
+      <div class="panel-sub">Real-time pipeline metrics</div>
+    </div>
+    <div id="stats-content"><div class="thinking"><div class="th-dot"></div><div class="th-dot"></div><div class="th-dot"></div><span style="margin-left:8px">Loading stats...</span></div></div>
+  </div>
+
+  <!-- ══ AUDIT ══════════════════════════════════════════════════ -->
+  <div id="panel-audit" class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Audit Log</div>
+      <div class="panel-sub">Full record of address parses and RAG queries</div>
+    </div>
+    <div id="audit-content"><div class="thinking"><div class="th-dot"></div><div class="th-dot"></div><div class="th-dot"></div></div></div>
+  </div>
+
+  <!-- ══ ARCH ═══════════════════════════════════════════════════ -->
+  <div id="panel-arch" class="panel">
+    <div class="panel-header">
+      <div class="panel-title">System Architecture</div>
+      <div class="panel-sub">RAG pipeline design — retrieval · augmentation · generation</div>
+    </div>
+    <div id="arch-content"></div>
+  </div>
+
+</main>
+</div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+const API = 'http://localhost:8000';
+
+// ── Example data ──────────────────────────────────────────────────────────────
+const EXAMPLES = [
+  {text:"blk 12 lot 8 mabuhay st. brgy. san isidro labrador paranaque city metro manila 1700", country:"PH"},
+  {text:"jl raya bogor km 25 no 47 rt 003 rw 011 kelurahan ciracas jakarta timur 13740", country:"ID"},
+  {text:"123 duong nguyen hue phuong ben nghe quan 1 tp ho chi minh 700000", country:"VN"},
+  {text:"no 7 jln tun razak brickfields kuala lumpur 50470 wilayah persekutuan", country:"MY"},
+  {text:"88/2 moo 5 tambon nong prue amphoe banglamung chonburi 20150", country:"TH"},
+  {text:"unt 5 blk34 near the church san jose subd. paranaque ncr philipines", country:"auto"},
+];
+const QUERIES = [
+  "What is the standard Philippines address format?",
+  "How should I interpret address quality scores for routing?",
+  "What are the postal code formats for each SEA country?",
+  "What causes delivery failures in Southeast Asia?",
+  "What are RT and RW in Indonesian addresses?",
+  "Why are Vietnamese diacritics important for address accuracy?",
+];
+
+// ── Inline pipeline (mirrors backend logic for offline demo) ──────────────────
+const KB_DOCS = [
+  {id:"ph-format-001",category:"address_format",country:"PH",title:"Philippines Standard Address Format",content:"Philippine addresses follow the format: Unit/Block/Lot, Street Name, Barangay, City/Municipality, Province, ZIP Code. Barangay (Brgy) is the smallest administrative unit. ZIP codes are 4 digits. Metro Manila addresses omit province. Common abbreviations: Brgy (Barangay), Blk (Block), Lot, Subd (Subdivision), St (Street), Ave (Avenue).",tags:["philippines","format","barangay","zip"]},
+  {id:"id-format-001",category:"address_format",country:"ID",title:"Indonesia Standard Address Format",content:"Indonesian addresses: Jalan (Jl.) street name, house number, RT/RW (Rukun Tetangga/Rukun Warga neighbourhood unit), Kelurahan (village), Kecamatan (district), Kota/Kabupaten (city/regency), Provinsi, Kode Pos (5-digit postal code). RT/RW format is RT XXX/RW XXX.",tags:["indonesia","format","jalan","kelurahan","rt","rw"]},
+  {id:"vn-format-001",category:"address_format",country:"VN",title:"Vietnam Standard Address Format",content:"Vietnamese addresses: House number, Street (Đường/Phố), Ward (Phường/Xã), District (Quận/Huyện), Province/City (Tỉnh/Thành phố), 6-digit postal code. Ho Chi Minh City uses Quận numbering. Vietnamese diacritics are important for accuracy.",tags:["vietnam","format","phuong","quan","diacritics"]},
+  {id:"my-format-001",category:"address_format",country:"MY",title:"Malaysia Standard Address Format",content:"Malaysian addresses: Unit number, Street (Jalan/Lorong/Persiaran), Taman/Kampung (housing estate/village), Town/City, State (Negeri), 5-digit Poskod. Jln is abbreviation for Jalan. Taman means housing estate.",tags:["malaysia","format","jalan","taman","poskod"]},
+  {id:"th-format-001",category:"address_format",country:"TH",title:"Thailand Standard Address Format",content:"Thai addresses: House/building number, Moo (village group), Street/Soi, Tambon (sub-district), Amphoe/Amphur (district), Changwat (province), 5-digit postal code. Bangkok uses Khet and Khwaeng instead of Amphoe/Tambon.",tags:["thailand","format","tambon","amphoe","moo"]},
+  {id:"sg-format-001",category:"address_format",country:"SG",title:"Singapore Standard Address Format",content:"Singapore addresses: Block number, Street name, Unit number (#floor-unit), Building name (optional), Singapore, 6-digit postal code. HDB flats use Block (Blk) followed by street name. All postal codes are unique to each building.",tags:["singapore","format","hdb","block","postal"]},
+  {id:"failure-001",category:"delivery_failure",country:"ALL",title:"Common Causes of Delivery Failure in SEA",content:"Top causes of delivery failures in Southeast Asia: (1) Missing or incorrect postal codes — affects 34% of failed deliveries. (2) Ambiguous barangay/village names. (3) Informal landmark references like 'near the church'. (4) Mixed-language addresses. (5) Abbreviated street types not expanded.",tags:["failure","delivery","postal","landmark"]},
+  {id:"failure-002",category:"delivery_failure",country:"PH",title:"Philippines Last-Mile Delivery Challenges",content:"Philippines-specific delivery challenges: Islands and remote barangays with no formal street addressing. Informal settlements using landmark-based addresses. Multiple barangays with identical names across different municipalities.",tags:["philippines","last-mile","barangay","informal"]},
+  {id:"quality-001",category:"quality_scoring",country:"ALL",title:"Address Quality Score Interpretation",content:"Quality score tiers: Score 80-100 (High): All critical components present, auto-route to carrier. Score 50-79 (Medium): 1-2 components missing, queue for agent review or SMS confirmation. Score 0-49 (Low): Critical fields absent, reject and trigger re-collection.",tags:["quality","score","routing","tier"]},
+  {id:"postal-001",category:"postal_reference",country:"ALL",title:"SEA Postal Code Formats by Country",content:"Postal code formats: Philippines 4-digit (1000-9999), Indonesia 5-digit (10000-99999), Vietnam 6-digit (100000-999999), Malaysia 5-digit (01000-98859), Thailand 5-digit (10000-96220), Singapore 6-digit (018906-828873).",tags:["postal","zip","format","validation"]},
+  {id:"standard-001",category:"standardization",country:"ALL",title:"Address Standardization Best Practices",content:"Best practices: (1) Always expand abbreviations before NER tagging. (2) Preserve diacritics in Vietnamese addresses. (3) RT/RW in Indonesian addresses must be preserved. (4) Normalize casing to Title Case. (5) Remove filler phrases: near, beside, in front of, katabi ng, dekat.",tags:["standardization","best-practice","normalization"]},
+  {id:"standard-002",category:"standardization",country:"ID",title:"Indonesia RT/RW Address Components",content:"RT (Rukun Tetangga) and RW (Rukun Warga) are neighbourhood administrative units unique to Indonesia. RT is a sub-unit of RW. Format is RT XXX/RW XXX. These are essential for last-mile delivery in dense urban kampungs. Never omit RT/RW when present.",tags:["indonesia","rt","rw","kampung"]},
+];
+
+// ── Simple TF-IDF retrieval ───────────────────────────────────────────────────
+function tokenize(t){return t.toLowerCase().replace(/[^\w\s]/g,' ').split(/\s+/).filter(w=>w.length>2)}
+function tf(tokens){const f={};tokens.forEach(t=>f[t]=(f[t]||0)+1);const n=tokens.length||1;Object.keys(f).forEach(k=>f[k]/=n);return f}
+function buildIDF(docs){const N=docs.length,df={};docs.forEach(d=>{const ts=new Set(tokenize(d.content+' '+d.title+' '+d.tags.join(' ')));ts.forEach(t=>df[t]=(df[t]||0)+1)});const idf={};Object.keys(df).forEach(t=>idf[t]=Math.log(N/(1+df[t])));return idf}
+function tfidf(tokens,idf){const f=tf(tokens);const v={};Object.keys(f).forEach(t=>v[t]=f[t]*(idf[t]||0));return v}
+function cosine(a,b){const common=Object.keys(a).filter(k=>b[k]);if(!common.length)return 0;const dot=common.reduce((s,k)=>s+a[k]*b[k],0);const na=Math.sqrt(Object.values(a).reduce((s,v)=>s+v*v,0));const nb=Math.sqrt(Object.values(b).reduce((s,v)=>s+v*v,0));return dot/(na*nb+1e-9)}
+
+const IDF = buildIDF(KB_DOCS);
+const DOC_VECS = KB_DOCS.map(d=>tfidf(tokenize(d.content+' '+d.title+' '+d.tags.join(' ')),IDF));
+
+function retrieveDocs(query,country='',topK=3){
+  const qVec=tfidf(tokenize(query),IDF);
+  const scored=DOC_VECS.map((v,i)=>({doc:KB_DOCS[i],score:cosine(qVec,v)}))
+    .filter(x=>!country||KB_DOCS[DOC_VECS.indexOf(x.score)]?.country===country||KB_DOCS.find(d=>d===x.doc)?.country==='ALL'||!country)
+    .sort((a,b)=>b.score-a.score).slice(0,topK).filter(x=>x.score>0);
+  return scored.map(x=>({...x.doc,relevance_score:Math.round(x.score*10000)/10000}));
+}
+
+// ── Pipeline simulation ───────────────────────────────────────────────────────
+const ABBR={brgy:'Barangay',bgy:'Barangay',blk:'Block',subd:'Subdivision','subd.':'Subdivision',ncr:'Metro Manila',st:'Street','st.':'Street',ave:'Avenue','jl':'Jalan','jl.':'Jalan',gg:'Gang',kec:'Kecamatan',kel:'Kelurahan',jln:'Jalan',lrg:'Lorong',tmn:'Taman',rt:'RT',rw:'RW',no:'No.',lot:'Lot'};
+const MISSPELL={philipines:'Philippines',malayasia:'Malaysia',indonisia:'Indonesia',veitnam:'Vietnam','viet nam':'Vietnam'};
+const FILLER=/\b(near|beside|in front of|behind|across from|next to|katabi ng|malapit sa|dekat|depan)\b/gi;
+
+function detectCountry(text){
+  const t=text.toLowerCase();
+  if(/brgy|barangay|paranaque|quezon|manila|cebu|davao|makati/.test(t))return['PH','Filipino/English'];
+  if(/jl\.|jalan|kelurahan|kecamatan|jakarta|surabaya|bandung/.test(t))return['ID','Bahasa Indonesia'];
+  if(/duong|phuong|quan|ho chi minh|hanoi|ha noi/.test(t))return['VN','Vietnamese'];
+  if(/jln|kuala lumpur|selangor|johor|penang|taman/.test(t))return['MY','Bahasa Malaysia'];
+  if(/tambon|amphoe|changwat|bangkok|chonburi|moo/.test(t))return['TH','Thai/English'];
+  if(/singapore|hougang|tampines|jurong|bishan/.test(t))return['SG','English'];
+  // postal length fallback
+  const m=text.match(/\b(\d{4,6})\b/);
+  if(m){const l=m[1].length;if(l===4)return['PH','Filipino/English'];if(l===6)return['VN','Vietnamese'];if(l===5)return['ID','Bahasa Indonesia']}
+  return['UNKNOWN','Unknown'];
+}
+
+function normalize(text,country){
+  const corrections=[];
+  let r=text;
+  // filler
+  const f=r.replace(FILLER,'').replace(/\s{2,}/g,' ').trim();
+  if(f!==r){corrections.push({original:r.substring(0,40),corrected:f.substring(0,40),type:'format'});r=f}
+  // misspellings
+  Object.entries(MISSPELL).forEach(([w,c])=>{const re=new RegExp('\\b'+w+'\\b','gi');if(re.test(r)){r=r.replace(re,c);corrections.push({original:w,corrected:c,type:'spelling'})}});
+  // abbreviations
+  Object.entries(ABBR).forEach(([a,e])=>{const re=new RegExp('(?<![a-z])'+a+'(?![a-z])','gi');const m=r.match(re);if(m&&m.length){r=r.replace(re,e);corrections.push({original:a,corrected:e,type:'abbreviation'})}});
+  r=r.replace(/\s{2,}/g,' ').trim();
+  return[r,corrections];
+}
+
+function extract(text,country){
+  const comps=[];const t=text;
+  // postal
+  const postalRe={PH:/\b([1-9]\d{3})\b/,ID:/\b([1-9]\d{4})\b/,VN:/\b([1-9]\d{5})\b/,MY:/\b([1-9]\d{4})\b/,TH:/\b([1-9]\d{4})\b/,SG:/\b([0-9]\d{5})\b/};
+  const pr=(postalRe[country]||/\b\d{4,6}\b/).exec(t);
+  if(pr)comps.push({type:'postal_code',value:pr[1],confidence:.95});
+  // country name
+  const cn=/\b(Philippines|Indonesia|Vietnam|Malaysia|Thailand|Singapore)\b/i.exec(t);
+  if(cn)comps.push({type:'country',value:cn[1],confidence:.99});
+  // unit
+  const un=/\b((?:Unit|Apt|Block|Blk|Lot|Room|Suite)\s*[\w\-]+)\b/i.exec(t);
+  if(un)comps.push({type:'unit',value:un[1],confidence:.88});
+  // street number
+  const sn=/\b(No\.?\s*\d+[a-zA-Z]?|\d+[a-zA-Z]?(?:\/\d+)?)\b/.exec(t);
+  if(sn&&!comps.some(c=>c.type==='unit'&&sn[0]&&c.value.includes(sn[1])))
+    comps.push({type:'street_number',value:sn[1],confidence:.85});
+  // country specific
+  if(country==='PH'){
+    const b=/\b(?:Barangay|Brgy\.?)\s+([\w\s]+?)(?=,|\.|$)/i.exec(t);
+    if(b)comps.push({type:'village_barangay',value:b[1].trim(),confidence:.90});
+    const ci=/\b(Paranaque|Manila|Cebu|Davao|Makati|Pasig|Taguig|Pasay|Quezon City)\b/i.exec(t);
+    if(ci)comps.push({type:'district_city',value:ci[1],confidence:.88});
+    const st=/\b([\w\s]+?\s+(?:Street|Avenue|Road|Drive))\b/i.exec(t);
+    if(st)comps.push({type:'street_name',value:st[1].trim(),confidence:.80});
+  }
+  if(country==='ID'){
+    const jl=/(?:Jalan|Jl\.?)\s+([\w\s\.]+?)(?:No\.|,|\d)/i.exec(t);
+    if(jl)comps.push({type:'street_name',value:'Jalan '+jl[1].trim(),confidence:.88});
+    const kel=/\bKelurahan\s+([\w\s]+?)(?=,|$)/i.exec(t);
+    if(kel)comps.push({type:'village_barangay',value:kel[1].trim(),confidence:.87});
+    const kota=/\b(Jakarta|Surabaya|Bandung|Medan|Bekasi|Semarang|Makassar)\b/i.exec(t);
+    if(kota)comps.push({type:'province_state',value:kota[1],confidence:.92});
+  }
+  if(country==='VN'){
+    const p=/\b(?:Phường|Phuong)\s+([\w\s]+?)(?=,|$)/i.exec(t);
+    if(p)comps.push({type:'village_barangay',value:'Phường '+p[1].trim(),confidence:.88});
+    const q=/\b(?:Quận|Quan)\s+([\w\s]+?)(?=,|$)/i.exec(t);
+    if(q)comps.push({type:'district_city',value:'Quận '+q[1].trim(),confidence:.88});
+    const city=/\b(Ho Chi Minh|Hà Nội|Ha Noi|Đà Nẵng|Da Nang|Hải Phòng)\b/i.exec(t);
+    if(city)comps.push({type:'province_state',value:city[1],confidence:.93});
+  }
+  if(country==='MY'){
+    const jl=/(?:Jalan|Jln\.?|Lorong)\s+([\w\s]+?)(?=,|\d|$)/i.exec(t);
+    if(jl)comps.push({type:'street_name',value:jl[0].trim(),confidence:.87});
+    const state=/\b(Kuala Lumpur|Selangor|Johor|Penang|Sabah|Sarawak|Perak)\b/i.exec(t);
+    if(state)comps.push({type:'province_state',value:state[1],confidence:.92});
+  }
+  if(country==='TH'){
+    const tam=/\bTambon\s+([\w\s]+?)(?=\s+Amphoe|,|$)/i.exec(t);
+    if(tam)comps.push({type:'village_barangay',value:'Tambon '+tam[1].trim(),confidence:.88});
+    const amp=/\bAmphoe\s+([\w\s]+?)(?=,|$)/i.exec(t);
+    if(amp)comps.push({type:'district_city',value:'Amphoe '+amp[1].trim(),confidence:.88});
+    const prov=/\b(Bangkok|Chonburi|Phuket|Chiang Mai|Nonthaburi)\b/i.exec(t);
+    if(prov)comps.push({type:'province_state',value:prov[1],confidence:.92});
+  }
+  return comps;
+}
+
+function scoreQuality(comps,country){
+  const required={PH:['street_name','village_barangay','district_city','postal_code'],ID:['street_name','village_barangay','district_city','postal_code'],VN:['street_name','district_city','province_state','postal_code'],MY:['street_name','district_city','province_state','postal_code'],TH:['village_barangay','district_city','province_state','postal_code'],SG:['unit','street_name','postal_code']}[country]||['street_name','district_city','postal_code'];
+  const present=new Set(comps.map(c=>c.type));
+  const found=required.filter(r=>present.has(r)).length;
+  const completeness=Math.round(found/required.length*100);
+  const confidence=comps.length?Math.round(comps.reduce((s,c)=>s+c.confidence,0)/comps.length*100):0;
+  const hasPostal=present.has('postal_code'),hasCity=present.has('district_city')||present.has('province_state'),hasStreet=present.has('street_name');
+  const deliverability=(hasPostal?50:0)+(hasCity?30:0)+(hasStreet?20:0);
+  const overall=Math.min(100,Math.round(completeness*.40+confidence*.35+deliverability*.25));
+  const action=overall>=80?'auto_accept':overall>=50?'needs_review':'reject';
+  return{overall,completeness,confidence,deliverability,routing_action:action};
+}
+
+function standardize(comps,country,countryName){
+  const m={};comps.forEach(c=>m[c.type]=c.value);
+  if(!m.country)m.country=countryName;
+  const order={PH:['unit','street_number','street_name','village_barangay','district_city','province_state','postal_code','country'],ID:['street_name','street_number','village_barangay','district_city','province_state','postal_code','country'],VN:['street_number','street_name','village_barangay','district_city','province_state','postal_code','country'],MY:['unit','street_number','street_name','village_barangay','district_city','province_state','postal_code','country'],TH:['unit','street_number','street_name','village_barangay','district_city','province_state','postal_code','country'],SG:['unit','street_number','street_name','district_city','country','postal_code']}[country]||['unit','street_number','street_name','village_barangay','district_city','province_state','postal_code','country'];
+  const parts=order.filter(t=>m[t]).map(t=>m[t]);
+  const line1=['unit','street_number','street_name','village_barangay'].filter(t=>m[t]).map(t=>m[t]).join(', ');
+  const line2=['district_city','province_state'].filter(t=>m[t]).map(t=>m[t]).join(', ');
+  const line3=['postal_code','country'].filter(t=>m[t]).map(t=>m[t]).join('  ');
+  return{line:parts.join(', '),multi:[line1,line2,line3].filter(Boolean)};
+}
+
+function processAddress(raw,countryHint){
+  const[country,language]=countryHint&&countryHint!=='auto'?[countryHint,'']:detectCountry(raw);
+  const[normalized,corrections]=normalize(raw,country);
+  const comps=extract(normalized,country);
+  const quality=scoreQuality(comps,country);
+  const countryNames={PH:'Philippines',ID:'Indonesia',VN:'Vietnam',MY:'Malaysia',TH:'Thailand',SG:'Singapore',UNKNOWN:''};
+  const std=standardize(comps,country,countryNames[country]||'');
+  const issues=[];
+  const present=new Set(comps.map(c=>c.type));
+  if(!present.has('postal_code'))issues.push('Missing postal code — required for automated routing');
+  if(!present.has('street_name')&&!present.has('unit'))issues.push('No street name or unit number detected');
+  if(!present.has('district_city')&&!present.has('province_state'))issues.push('City/district not identified — delivery area ambiguous');
+  if(raw.split(' ').length<3)issues.push('Address too short — likely incomplete');
+  const ragCtx=retrieveDocs((country+' '+language+' address format').trim(),country==='UNKNOWN'?'':country,2);
+  return{detected_country:country,detected_language:language||language,components:comps,quality,standardized_line:std.line,standardized_multiline:std.multi,issues,corrections,rag_context:ragCtx};
+}
+
+// ── Shared state ──────────────────────────────────────────────────────────────
+let processedCount=5,auditLog=[];
+const countryStats={PH:2,ID:1,VN:1,MY:1};
+let autoCount=3,reviewCount=1,rejectCount=1;
+
+function updateTopStats(){
+  document.getElementById('ts-proc').textContent=processedCount;
+  const pct=t=>processedCount?Math.round(t/processedCount*100)+'%':'0%';
+  document.getElementById('ts-accept').textContent=pct(autoCount);
+  document.getElementById('ts-review').textContent=pct(reviewCount);
+  document.getElementById('ts-reject').textContent=pct(rejectCount);
+}
+updateTopStats();
+
+// ── Panel switching ────────────────────────────────────────────────────────────
+function showPanel(id){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if(id==='stats')renderStats();
+  if(id==='audit')renderAudit();
+  if(id==='knowledge')renderKB('all');
+  if(id==='arch')renderArch();
+}
+
+// ── Parse panel ───────────────────────────────────────────────────────────────
+function loadEx(i){document.getElementById('addr-input').value=EXAMPLES[i].text;document.getElementById('country-sel').value=EXAMPLES[i].country}
+
+function parseAddr(){
+  const raw=document.getElementById('addr-input').value.trim();
+  if(!raw)return;
+  const hint=document.getElementById('country-sel').value;
+  const btn=document.getElementById('parse-btn');
+  btn.disabled=true;btn.textContent='Parsing...';
+  document.getElementById('parse-result').innerHTML='<div class="thinking"><div class="th-dot"></div><div class="th-dot"></div><div class="th-dot"></div><span style="margin-left:8px;font-family:var(--mono);font-size:12px;color:var(--text2)">Processing pipeline stages...</span></div>';
+
+  setTimeout(()=>{
+    const r=processAddress(raw,hint);
+    renderParseResult(r);
+    // update stats
+    processedCount++;
+    if(r.quality.routing_action==='auto_accept')autoCount++;
+    else if(r.quality.routing_action==='needs_review')reviewCount++;
+    else rejectCount++;
+    countryStats[r.detected_country]=(countryStats[r.detected_country]||0)+1;
+    auditLog.unshift({id:Math.random().toString(36).substr(2,8),type:'address_parse',input:raw.substr(0,50),country:r.detected_country,score:r.quality.overall,action:r.quality.routing_action,ts:new Date().toISOString()});
+    updateTopStats();
+    btn.disabled=false;btn.textContent='Parse Address';
+  },600);
+}
+
+function sClass(s){return s>=80?'s-high':s>=50?'s-mid':'s-low'}
+function cfClass(c){return c>=75?'cf-high':c>=50?'cf-mid':'cf-low'}
+function rbClass(a){return a==='auto_accept'?'rb-accept':a==='needs_review'?'rb-review':'rb-reject'}
+function rbLabel(a){return a==='auto_accept'?'▶ Auto-accept':a==='needs_review'?'⚠ Needs review':'✕ Reject'}
+
+function renderParseResult(r){
+  const compTypes={unit:'Unit/Block',street_number:'Street No.',street_name:'Street Name',village_barangay:'Village/Brgy',district_city:'District/City',province_state:'Province/State',postal_code:'Postal Code',country:'Country'};
+  const allTypes=Object.keys(compTypes);
+  const compMap={};r.components.forEach(c=>compMap[c.type]=c);
+
+  const compCards=allTypes.map(t=>{
+    const c=compMap[t];
+    const val=c?c.value:'';
+    const conf=c?Math.round(c.confidence*100):0;
+    return`<div class="comp-row">
+      <div class="comp-type">${compTypes[t]}</div>
+      <div class="comp-val ${val?'':'empty'}">${val||'not found'}</div>
+      <div class="conf-track"><div class="conf-fill ${cfClass(conf)}" style="width:${conf}%"></div></div>
+    </div>`;
+  }).join('');
+
+  const issueHtml=r.issues.length
+    ?r.issues.map(i=>`<div class="issue-item"><span style="color:var(--warn)">⚠</span>${i}</div>`).join('')
+    :'<div class="issue-item" style="color:var(--accent)"><span>✓</span>No issues detected</div>';
+
+  const corrHtml=r.corrections.length
+    ?r.corrections.map(c=>`<div class="corr-item"><span class="corr-from">${c.original}</span><span class="corr-arrow">→</span><span class="corr-to">${c.corrected}</span><span class="corr-type">${c.type}</span></div>`).join('')
+    :'<div class="f12 c3 mono">No corrections applied</div>';
+
+  document.getElementById('parse-result').innerHTML=`
+    <div class="flex gap8 mt8" style="margin-bottom:12px">
+      <div class="mono f10 c2">Country: <span class="ca fw7">${r.detected_country}</span></div>
+      <div class="mono f10 c2">Language: <span style="color:var(--text)">${r.detected_language}</span></div>
+      <div style="margin-left:auto"><span class="routing-badge ${rbClass(r.quality.routing_action)}">${rbLabel(r.quality.routing_action)}</span></div>
+    </div>
+    <div class="score-grid">
+      <div class="score-card"><div class="score-val ${sClass(r.quality.overall)}">${r.quality.overall}</div><div class="score-lbl">Quality</div></div>
+      <div class="score-card"><div class="score-val ${sClass(r.quality.completeness)}">${r.quality.completeness}</div><div class="score-lbl">Complete</div></div>
+      <div class="score-card"><div class="score-val ${sClass(r.quality.confidence)}">${r.quality.confidence}</div><div class="score-lbl">Confidence</div></div>
+      <div class="score-card"><div class="score-val ${sClass(r.quality.deliverability)}">${r.quality.deliverability}</div><div class="score-lbl">Deliverable</div></div>
+    </div>
+    <div class="std-box" style="margin-bottom:12px">
+      <div class="std-label">Standardized Address</div>
+      <div class="std-address">${r.standardized_multiline.join('<br>')}</div>
+    </div>
+    <div class="comp-grid" style="margin-bottom:12px">${compCards}</div>
+    <div class="row2">
+      <div class="card"><div class="card-label">Issues (${r.issues.length})</div>${issueHtml}</div>
+      <div class="card"><div class="card-label">Corrections (${r.corrections.length})</div>${corrHtml}</div>
+    </div>`;
+
+  // RAG context
+  if(r.rag_context&&r.rag_context.length){
+    document.getElementById('rag-ctx-card').style.display='block';
+    document.getElementById('rag-ctx-content').innerHTML=r.rag_context.map(d=>`
+      <div style="padding:8px 0;border-bottom:1px solid var(--border)">
+        <div class="flex gap8 mt8" style="margin-bottom:4px">
+          <span class="doc-tag country">${d.country}</span>
+          <span class="doc-tag">${d.category}</span>
+          <span class="doc-rel">rel: ${(d.relevance_score*100).toFixed(0)}%</span>
+        </div>
+        <div class="doc-title">${d.title}</div>
+        <div class="doc-content">${d.content.substr(0,180)}...</div>
+      </div>`).join('');
+  }
+}
+
+// ── Batch panel ───────────────────────────────────────────────────────────────
+function loadBatchDemo(){
+  document.getElementById('batch-input').value=EXAMPLES.map(e=>e.text).join('\n');
+}
+
+function batchProcess(){
+  const raw=document.getElementById('batch-input').value.trim();
+  if(!raw)return;
+  const lines=raw.split('\n').map(l=>l.trim()).filter(Boolean);
+  const btn=document.getElementById('batch-btn');
+  btn.disabled=true;btn.textContent=`Processing ${lines.length}...`;
+  document.getElementById('batch-result').innerHTML='<div class="thinking"><div class="th-dot"></div><div class="th-dot"></div><div class="th-dot"></div><span style="margin-left:8px;font-family:var(--mono);font-size:12px;color:var(--text2)">Running batch pipeline...</span></div>';
+
+  setTimeout(()=>{
+    const results=lines.map(l=>({...processAddress(l,'auto'),original:l}));
+    const scores=results.map(r=>r.quality.overall);
+    const actions=results.map(r=>r.quality.routing_action);
+    const auto=actions.filter(a=>a==='auto_accept').length;
+    const review=actions.filter(a=>a==='needs_review').length;
+    const reject=actions.filter(a=>a==='reject').length;
+    const avg=scores.length?Math.round(scores.reduce((s,v)=>s+v,0)/scores.length):0;
+
+    processedCount+=results.length;autoCount+=auto;reviewCount+=review;rejectCount+=reject;
+    results.forEach(r=>auditLog.unshift({id:Math.random().toString(36).substr(2,8),type:'address_parse',input:r.original.substr(0,50),country:r.detected_country,score:r.quality.overall,action:r.quality.routing_action,ts:new Date().toISOString()}));
+    updateTopStats();
+
+    const rows=results.map(r=>{
+      const sc=r.quality.overall>=80?'var(--accent)':r.quality.overall>=50?'var(--warn)':'var(--danger)';
+      const rb=rbClass(r.quality.routing_action);
+      return`<div class="batch-row">
+        <div class="mono f10 c2" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.original.substr(0,60)}</div>
+        <div class="mono f10" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)">${r.standardized_line.substr(0,60)}</div>
+        <div class="mono fw7" style="color:${sc};font-size:13px">${r.quality.overall}</div>
+        <div><span class="doc-tag country">${r.detected_country}</span></div>
+        <div><span class="routing-badge ${rb}" style="font-size:9px;padding:2px 8px">${rbLabel(r.quality.routing_action)}</span></div>
+      </div>`;
+    }).join('');
+
+    document.getElementById('batch-result').innerHTML=`
+      <div class="batch-summary">
+        <div class="bs-card"><div class="bs-v">${results.length}</div><div class="bs-l">Total</div></div>
+        <div class="bs-card"><div class="bs-v" style="color:var(--accent)">${auto}</div><div class="bs-l">Auto-accept</div></div>
+        <div class="bs-card"><div class="bs-v" style="color:var(--warn)">${review}</div><div class="bs-l">Review</div></div>
+        <div class="bs-card"><div class="bs-v" style="color:var(--danger)">${reject}</div><div class="bs-l">Reject</div></div>
+      </div>
+      <div class="card">
+        <div class="card-label">Avg quality score: <span class="mono ${sClass(avg)}">${avg}</span></div>
+        <div class="batch-row batch-hdr" style="padding-bottom:6px;border-bottom:1px solid var(--border2)">
+          <div>Original</div><div>Standardized</div><div>Score</div><div>Country</div><div>Routing</div>
+        </div>
+        ${rows}
+      </div>`;
+    btn.disabled=false;btn.textContent='Process All';
+  },800);
+}
+
+// ── RAG Query panel ───────────────────────────────────────────────────────────
+function loadQ(i){document.getElementById('query-input').value=QUERIES[i]}
+
+function ragQuery(){
+  const q=document.getElementById('query-input').value.trim();
+  if(!q)return;
+  const country=document.getElementById('q-country').value;
+  const btn=document.getElementById('query-btn');
+  btn.disabled=true;btn.textContent='Searching...';
+  document.getElementById('query-result').innerHTML='<div class="thinking"><div class="th-dot"></div><div class="th-dot"></div><div class="th-dot"></div><span style="margin-left:8px;font-family:var(--mono);font-size:12px;color:var(--text2)">Retrieving from vector store...</span></div>';
+
+  setTimeout(()=>{
+    const docs=retrieveDocs(q,country,4);
+    const conf=docs.length?Math.min(1,docs[0].relevance_score*3.5):0;
+    let answer='Based on the SEA Logistics knowledge base:\n\n';
+    if(docs.length)answer+=docs[0].content;
+    else answer='No relevant documents found. Try rephrasing or selecting a different country filter.';
+
+    auditLog.unshift({id:Math.random().toString(36).substr(2,8),type:'rag_query',input:q.substr(0,60),docs_retrieved:docs.length,confidence:conf,ts:new Date().toISOString()});
+
+    const docCards=docs.map(d=>`
+      <div class="doc-card">
+        <div class="doc-meta">
+          <span class="doc-tag country">${d.country}</span>
+          <span class="doc-tag">${d.category}</span>
+          <span class="doc-rel">relevance: ${(d.relevance_score*100).toFixed(0)}%</span>
+        </div>
+        <div class="doc-title">${d.title}</div>
+        <div class="doc-content">${d.content}</div>
+      </div>`).join('');
+
+    document.getElementById('query-result').innerHTML=`
+      <div class="answer-box">
+        <div class="card-label">Synthesized Answer</div>
+        <div class="answer-text">${answer}</div>
+        <div class="answer-conf">
+          <span>Confidence:</span>
+          <span class="conf-pct">${Math.round(conf*100)}%</span>
+          <span>·</span>
+          <span>${docs.length} document${docs.length!==1?'s':''} retrieved</span>
+        </div>
+      </div>
+      <div class="card-label" style="margin-bottom:10px">Retrieved Documents</div>
+      ${docCards||'<div class="empty">No documents matched this query</div>'}`;
+    btn.disabled=false;btn.textContent='Search Knowledge Base';
+  },500);
+}
+
+// ── Knowledge Base panel ──────────────────────────────────────────────────────
+let currentKBFilter='all';
+function filterKB(f,el){
+  currentKBFilter=f;
+  document.querySelectorAll('.kb-filter').forEach(e=>e.classList.remove('active'));
+  el.classList.add('active');
+  renderKB(f);
+}
+function renderKB(f){
+  const docs=f==='all'?KB_DOCS:KB_DOCS.filter(d=>d.category===f);
+  document.getElementById('kb-count').textContent=KB_DOCS.length;
+  document.getElementById('kb-list').innerHTML=docs.map(d=>`
+    <div class="doc-card">
+      <div class="doc-meta">
+        <span class="doc-tag country">${d.country}</span>
+        <span class="doc-tag">${d.category}</span>
+        ${d.tags.slice(0,3).map(t=>`<span class="doc-tag">${t}</span>`).join('')}
+        <span class="doc-rel mono">id: ${d.id}</span>
+      </div>
+      <div class="doc-title">${d.title}</div>
+      <div class="doc-content">${d.content}</div>
+    </div>`).join('');
+}
+
+// ── Stats panel ───────────────────────────────────────────────────────────────
+function renderStats(){
+  const total=processedCount||1;
+  const countries=Object.entries(countryStats).filter(([,v])=>v>0);
+  document.getElementById('stats-content').innerHTML=`
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-val ca">${processedCount}</div><div class="stat-lbl">Addresses processed</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:var(--accent)">${Math.round(autoCount/total*100)}%</div><div class="stat-lbl">Auto-accept rate</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:var(--warn)">${Math.round(reviewCount/total*100)}%</div><div class="stat-lbl">Review rate</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:var(--danger)">${Math.round(rejectCount/total*100)}%</div><div class="stat-lbl">Reject rate</div></div>
+      <div class="stat-card"><div class="stat-val">${KB_DOCS.length}</div><div class="stat-lbl">Knowledge base docs</div></div>
+      <div class="stat-card"><div class="stat-val">${auditLog.length}</div><div class="stat-lbl">Audit log entries</div></div>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-label">Routing distribution</div>
+      <div style="display:flex;gap:0;height:8px;border-radius:2px;overflow:hidden;margin-top:8px">
+        <div style="flex:${autoCount};background:var(--accent)"></div>
+        <div style="flex:${reviewCount};background:var(--warn)"></div>
+        <div style="flex:${rejectCount||.5};background:var(--danger)"></div>
+      </div>
+      <div class="flex gap12 mt8 mono" style="font-size:11px">
+        <span style="color:var(--accent)">■ Auto-accept ${autoCount}</span>
+        <span style="color:var(--warn)">■ Review ${reviewCount}</span>
+        <span style="color:var(--danger)">■ Reject ${rejectCount}</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">Country breakdown</div>
+      <div class="mt8">${countries.map(([c,n])=>`
+        <div class="flex gap8 mono" style="font-size:12px;margin-bottom:8px">
+          <span style="width:24px;color:var(--text)">${c}</span>
+          <div style="flex:1;height:4px;background:var(--border);border-radius:2px;align-self:center">
+            <div style="width:${Math.round(n/total*100)}%;height:100%;background:var(--accent);border-radius:2px"></div>
+          </div>
+          <span style="color:var(--text2)">${n}</span>
+        </div>`).join('')}</div>
+    </div>`;
+}
+
+// ── Audit log panel ───────────────────────────────────────────────────────────
+function renderAudit(){
+  if(!auditLog.length){document.getElementById('audit-content').innerHTML='<div class="empty">No audit entries yet — parse some addresses first</div>';return}
+  document.getElementById('audit-content').innerHTML=`
+    <div class="card">
+      <table class="audit-table">
+        <thead><tr><th>ID</th><th>Type</th><th>Input</th><th>Country</th><th>Score</th><th>Action</th><th>Timestamp</th></tr></thead>
+        <tbody>${auditLog.slice(0,30).map(e=>`
+          <tr>
+            <td class="at-id">${e.id}</td>
+            <td class="${e.type==='address_parse'?'at-type-addr':'at-type-rag'}">${e.type}</td>
+            <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.input}</td>
+            <td>${e.country||'—'}</td>
+            <td class="${e.score>=80?'ca':e.score>=50?'':''}${e.score<50?'at-type-rag':''}">${e.score!=null?e.score:(Math.round((e.confidence||0)*100)+'%')}</td>
+            <td>${e.action||e.docs_retrieved+'docs'}</td>
+            <td class="c3">${new Date(e.ts).toLocaleTimeString()}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+// ── Architecture panel ────────────────────────────────────────────────────────
+function renderArch(){
+  document.getElementById('arch-content').innerHTML=`
+    <div class="row2" style="margin-bottom:14px">
+      <div>
+        <div class="card-label" style="margin-bottom:10px">Pipeline stages</div>
+        ${[
+          ['1','Language Detector','Heuristic keyword scoring → Country + language label','PH / ID / VN / MY / TH / SG'],
+          ['2','Normalizer','Abbreviation expansion, misspelling correction, filler removal','Brgy→Barangay, philipines→Philippines'],
+          ['3','Component Extractor','Country-specific regex NER → 8 component types','UNIT, STREET, VILLAGE, DISTRICT, POSTAL'],
+          ['4','Quality Scorer','Completeness 40% + Confidence 35% + Deliverability 25%','Score 0-100'],
+          ['5','Standardizer','Canonical ordering per country address schema','Single-line + multiline output'],
+          ['6','Issue Detector','Flag missing fields, short addresses, low confidence','Route: accept / review / reject'],
+        ].map(([n,title,desc,note])=>`
+          <div style="display:flex;gap:10px;margin-bottom:8px">
+            <div style="width:24px;height:24px;border-radius:3px;background:var(--bg3);border:1px solid var(--border2);display:grid;place-items:center;font-family:var(--mono);font-size:11px;color:var(--accent);flex-shrink:0">${n}</div>
+            <div class="card" style="flex:1;padding:10px 12px">
+              <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:3px">${title}</div>
+              <div style="font-size:11px;color:var(--text2)">${desc}</div>
+              <div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:4px">${note}</div>
+            </div>
+          </div>`).join('')}
+      </div>
+      <div>
+        <div class="card-label" style="margin-bottom:10px">RAG architecture</div>
+        <div class="card" style="margin-bottom:8px">
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:6px">Vector Store</div>
+          <div style="font-size:11px;color:var(--text2);line-height:1.7">TF-IDF cosine similarity over ${KB_DOCS.length} knowledge documents. Production: swap for FAISS, Pinecone, or pgvector for semantic embedding search.</div>
+        </div>
+        <div class="card" style="margin-bottom:8px">
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:6px">Retrieval</div>
+          <div style="font-size:11px;color:var(--text2);line-height:1.7">Top-K document retrieval with optional country filter. Returns relevance-scored chunks for context injection.</div>
+        </div>
+        <div class="card" style="margin-bottom:8px">
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:6px">Synthesis</div>
+          <div style="font-size:11px;color:var(--text2);line-height:1.7">Rule-based answer synthesis in demo mode. Production: inject retrieved context into Claude / GPT-4 with structured prompt template.</div>
+        </div>
+        <div class="card">
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:6px">API endpoints</div>
+          ${[['POST /parse','Single address NLP pipeline'],['POST /batch','Up to 100 addresses'],['POST /query','RAG natural language query'],['GET /knowledge','Browse knowledge base'],['GET /stats','Pipeline analytics'],['GET /audit','Processing audit log']].map(([ep,desc])=>`
+            <div class="flex gap8 mono" style="font-size:11px;margin-bottom:6px">
+              <span style="color:var(--accent)">${ep}</span>
+              <span style="color:var(--text3)">${desc}</span>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">Production scaling recommendations</div>
+      <div class="row3 mt8">
+        ${[
+          ['Embeddings','Replace TF-IDF with sentence-transformers (paraphrase-multilingual-MiniLM-L12-v2) for semantic similarity across SEA languages.'],
+          ['Vector DB','Deploy FAISS (self-hosted) or Pinecone/Weaviate for million-scale address pattern retrieval with sub-10ms latency.'],
+          ['LLM Synthesis','Feed retrieved context to Claude or GPT-4 with structured prompt: country schema + top-3 chunks + address → standardized JSON.'],
+        ].map(([t,d])=>`<div class="card"><div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:6px">${t}</div><div style="font-size:11px;color:var(--text2);line-height:1.7">${d}</div></div>`).join('')}
+      </div>
+    </div>`;
+}
+</script>
+</body>
+</html>
